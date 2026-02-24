@@ -1,0 +1,2477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>COO4 业绩展示 - 整合版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+        [x-cloak] {
+            display: none !important;
+        }
+        .chart-container {
+            height: 450px;
+            width: 100%;
+        }
+        .file-drop-area {
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            padding: 20px 10px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+        .file-drop-area:hover {
+            border-color: #1890ff;
+            background-color: #f0f7ff;
+        }
+        .dropdown-container {
+            position: relative;
+        }
+        .dropdown-menu {
+            max-height: 200px;
+            overflow-y: auto;
+            position: absolute;
+            width: 100%;
+            z-index: 1000;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .dropdown-item {
+            padding: 8px 12px;
+            cursor: pointer;
+        }
+        .dropdown-item:hover {
+            background-color: #f5f5f5;
+        }
+        .search-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px 4px 0 0;
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50" x-data="dashboard()" x-init="onPageLoad()">
+    <div class="max-w-7xl mx-auto px-4 py-6">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6">COO4 业绩展示 - 整合版</h1>
+        
+        <div class="mb-6">
+            <div class="flex border-b border-gray-200">
+                <button 
+                    class="px-6 py-3 font-medium text-sm transition-colors duration-200"
+                    :class="currentTab === 'chart' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'"
+                    @click="currentTab = 'chart'"
+                >
+                    业绩展示（图形版）
+                </button>
+                <button 
+                    class="px-6 py-3 font-medium text-sm transition-colors duration-200"
+                    :class="currentTab === 'data' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'"
+                    @click="currentTab = 'data'"
+                >
+                    业绩展示（数据版）
+                </button>
+                <button 
+                    class="px-6 py-3 font-medium text-sm transition-colors duration-200"
+                    :class="currentTab === 'gy' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-500 hover:text-gray-700'"
+                    @click="currentTab = 'gy'"
+                >
+                    GY Report
+                </button>
+            </div>
+        </div>
+        
+        <!-- 业绩展示（图形版） -->
+        <div x-show="currentTab === 'chart'" x-cloak>
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4">文件上传</h2>
+                <div class="grid grid-cols-1 gap-6">
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-600 mb-2">COO4数据文件</h3>
+                        <div 
+                            class="file-drop-area" 
+                            x-ref="coo4DropArea"
+                            @dragover.prevent @dragenter.prevent @dragleave.prevent
+                            @drop.prevent="handleCoo4FileDrop"
+                            style="padding: 20px 10px;"
+                        >
+                            <p class="text-gray-500 mb-2">拖拽文件到此处，或点击选择</p>
+                            <input 
+                                type="file" 
+                                accept=".xlsx, .xls" 
+                                class="hidden" 
+                                x-ref="coo4FileInput"
+                                @change="handleCoo4FileSelect"
+                            >
+                            <button 
+                                type="button" 
+                                class="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm"
+                                @click="$refs.coo4FileInput.click()"
+                            >
+                                选择文件
+                            </button>
+                            <p class="text-xs text-gray-400 mt-2">COO4 2025年(test).xlsx (包含BU关系对照表)</p>
+                        </div>
+                        <div class="mt-1">
+                            <div x-show="buMappingLoaded && coo4DataLoaded" class="p-2 rounded bg-green-100 text-green-800 text-sm">
+                                加载成功: <span x-text="coo4FileInfo.name"></span> (<span x-text="coo4FileInfo.lastModified"></span>)
+                                <template x-if="coo4Year">
+                                    <span class="ml-2">(年份: <span x-text="coo4Year"></span>)</span>
+                                </template>
+                            </div>
+                            <div x-show="coo4ErrorMessage" class="p-2 rounded bg-red-100 text-red-800 text-sm">
+                                <span x-text="coo4ErrorMessage"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div x-show="buMappingLoaded && coo4DataLoaded" class="mb-8">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4">参数设置</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-medium text-gray-600">视图模式</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">数据类型</label>
+                                <div class="flex space-x-4">
+                                    <label class="flex items-center">
+                                        <input 
+                                            type="radio" 
+                                            name="dataType" 
+                                            value="sales" 
+                                            checked 
+                                            class="mr-2"
+                                            @change="updateAccountOptions(); generateChart()"
+                                        >
+                                        <span>销售版</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input 
+                                            type="radio" 
+                                            name="dataType" 
+                                            value="production" 
+                                            class="mr-2"
+                                            @change="updateAccountOptions(); generateChart()"
+                                        >
+                                        <span>产值版</span>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="bg-blue-50 p-3 rounded">
+                                <h4 class="font-medium text-blue-800 mb-2">汇总逻辑说明</h4>
+                                <ul class="text-sm text-blue-700 space-y-1">
+                                    <li>• 上级选择后，下级选项自动更新</li>
+                                    <li>• 空选时自动汇总该层级下所有数据</li>
+                                    <li>• MIM BU 特殊处理：直接取其自身数据</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-medium text-gray-600">层级选择</h3>
+                        <div class="space-y-3">
+                            <div class="dropdown-container">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">COO</label>
+                                <div class="relative">
+                                    <input 
+                                        type="text" 
+                                        x-ref="cooSearch"
+                                        class="w-full p-2 border rounded"
+                                        placeholder="搜索COO..."
+                                        x-model="selectedLevels.coo"
+                                        @input="filterDropdown('coo'); showDropdown('coo')"
+                                        @focus="showDropdown('coo')"
+                                        @keyup.enter="handleEnterKey('coo')"
+                                    >
+                                    <div x-ref="cooDropdown" class="dropdown-menu hidden">
+                                        <input 
+                                            type="text" 
+                                            class="search-input"
+                                            placeholder="搜索..."
+                                            x-model="searchTerms.coo"
+                                            @input="filterDropdown('coo')"
+                                        >
+                                        <template x-for="coo in filteredOptions.coo" :key="coo">
+                                            <div 
+                                                class="dropdown-item"
+                                                @click="selectOption('coo', coo)"
+                                                x-text="coo"
+                                            >
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="dropdown-container">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">BG</label>
+                                <div class="relative">
+                                    <input 
+                                        type="text" 
+                                        x-ref="bgSearch"
+                                        class="w-full p-2 border rounded"
+                                        placeholder="搜索BG..."
+                                        x-model="selectedLevels.bg"
+                                        @input="filterDropdown('bg'); showDropdown('bg')"
+                                        @focus="showDropdown('bg')"
+                                        @keyup.enter="handleEnterKey('bg')"
+                                        :disabled="!selectedLevels.coo"
+                                        :class="{'bg-gray-100 cursor-not-allowed': !selectedLevels.coo}"
+                                    >
+                                    <div x-ref="bgDropdown" class="dropdown-menu hidden">
+                                        <input 
+                                            type="text" 
+                                            class="search-input"
+                                            placeholder="搜索..."
+                                            x-model="searchTerms.bg"
+                                            @input="filterDropdown('bg')"
+                                            :disabled="!selectedLevels.coo"
+                                        >
+                                        <template x-for="bg in filteredOptions.bg" :key="bg">
+                                            <div 
+                                                class="dropdown-item"
+                                                @click="selectOption('bg', bg)"
+                                                x-text="bg"
+                                            >
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="dropdown-container">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">BU</label>
+                                <div class="relative">
+                                    <input 
+                                        type="text" 
+                                        x-ref="buSearch"
+                                        class="w-full p-2 border rounded"
+                                        placeholder="搜索BU..."
+                                        x-model="selectedLevels.bu"
+                                        @input="filterDropdown('bu'); showDropdown('bu')"
+                                        @focus="showDropdown('bu')"
+                                        @keyup.enter="handleEnterKey('bu')"
+                                        :disabled="!selectedLevels.bg"
+                                        :class="{'bg-gray-100 cursor-not-allowed': !selectedLevels.bg}"
+                                    >
+                                    <div x-ref="buDropdown" class="dropdown-menu hidden">
+                                        <input 
+                                            type="text" 
+                                            class="search-input"
+                                            placeholder="搜索..."
+                                            x-model="searchTerms.bu"
+                                            @input="filterDropdown('bu')"
+                                            :disabled="!selectedLevels.bg"
+                                        >
+                                        <template x-for="bu in filteredOptions.bu" :key="bu">
+                                            <div 
+                                                class="dropdown-item"
+                                                @click="selectOption('bu', bu)"
+                                                x-text="bu"
+                                            >
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="dropdown-container">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">SBU</label>
+                                <div class="relative">
+                                    <input 
+                                        type="text" 
+                                        x-ref="sbuSearch"
+                                        class="w-full p-2 border rounded"
+                                        placeholder="搜索SBU..."
+                                        x-model="selectedLevels.sbu"
+                                        @input="filterDropdown('sbu'); showDropdown('sbu')"
+                                        @focus="showDropdown('sbu')"
+                                        @keyup.enter="handleEnterKey('sbu')"
+                                        :disabled="!selectedLevels.bu"
+                                        :class="{'bg-gray-100 cursor-not-allowed': !selectedLevels.bu}"
+                                    >
+                                    <div x-ref="sbuDropdown" class="dropdown-menu hidden">
+                                        <input 
+                                            type="text" 
+                                            class="search-input"
+                                            placeholder="搜索..."
+                                            x-model="searchTerms.sbu"
+                                            @input="filterDropdown('sbu')"
+                                            :disabled="!selectedLevels.bu"
+                                        >
+                                        <template x-for="sbu in filteredOptions.sbu" :key="sbu">
+                                            <div 
+                                                class="dropdown-item"
+                                                @click="selectOption('sbu', sbu)"
+                                                x-text="sbu"
+                                            >
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <h3 class="text-lg font-medium text-gray-600">其他参数</h3>
+                        <div class="space-y-3">
+                            <div class="dropdown-container">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">损益科目</label>
+                                <div class="relative">
+                                    <input 
+                                        type="text" 
+                                        x-ref="accountSearch"
+                                        class="w-full p-2 border rounded"
+                                        placeholder="搜索损益科目..."
+                                        x-model="selectedAccount"
+                                        @input="filterDropdown('account'); showDropdown('account')"
+                                        @focus="showDropdown('account')"
+                                        @keyup.enter="handleEnterKey('account')"
+                                    >
+                                    <div x-ref="accountDropdown" class="dropdown-menu hidden">
+                                        <input 
+                                            type="text" 
+                                            class="search-input"
+                                            placeholder="搜索..."
+                                            x-model="searchTerms.account"
+                                            @input="filterDropdown('account')"
+                                        >
+                                        <template x-for="account in filteredOptions.account" :key="account">
+                                            <div 
+                                                class="dropdown-item"
+                                                @click="selectOption('account', account)"
+                                                x-text="account"
+                                            >
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">实际损益月份</label>
+                                <select 
+                                    class="w-full p-2 border rounded"
+                                    x-model="actualMonth"
+                                    @change="generateChart"
+                                >
+                                    <option value="1">1月</option>
+                                    <option value="2">2月</option>
+                                    <option value="3">3月</option>
+                                    <option value="4">4月</option>
+                                    <option value="5">5月</option>
+                                    <option value="6">6月</option>
+                                    <option value="7">7月</option>
+                                    <option value="8">8月</option>
+                                    <option value="9">9月</option>
+                                    <option value="10">10月</option>
+                                    <option value="11">11月</option>
+                                    <option value="12">12月</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div x-show="buMappingLoaded && coo4DataLoaded" class="bg-white p-4 rounded-lg shadow">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4">数据趋势图</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-600 mb-2">月度数据</h3>
+                        <div id="chart-container" class="chart-container mb-6"></div>
+                        <div x-show="additionalCharts.length > 0">
+                            <template x-for="(chart, index) in additionalCharts" :key="index">
+                                <div :id="'chart-container-' + index" class="chart-container mb-6"></div>
+                            </template>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-600 mb-2">季度和年度数据</h3>
+                        <div id="quarterly-chart-container" class="chart-container mb-6"></div>
+                        <div x-show="additionalCharts.length > 0">
+                            <template x-for="(chart, index) in additionalCharts" :key="index">
+                                <div :id="'quarterly-chart-container-' + index" class="chart-container mb-6"></div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 业绩展示（数据版） -->
+        <div x-show="currentTab === 'data'" x-cloak>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <h2 class="text-xl font-semibold text-gray-700 mb-4">业绩数据表</h2>
+                <div x-show="coo4DataLoaded">
+                    <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+                        <div class="flex items-center gap-2">
+                            <button
+                                @click="showLevel.BG = !showLevel.BG"
+                                :class="showLevel.BG ? 'bg-green-600' : 'bg-gray-400'"
+                                class="px-3 py-2 text-white rounded-lg hover:opacity-80 transition-colors text-sm font-semibold"
+                            >
+                                <span x-text="showLevel.BG ? '✅ 展开 BG' : '❌ 折叠 BG'"></span>
+                            </button>
+                            <button
+                                @click="showLevel.BU = !showLevel.BU"
+                                :class="showLevel.BU ? 'bg-yellow-600' : 'bg-gray-400'"
+                                class="px-3 py-2 text-white rounded-lg hover:opacity-80 transition-colors text-sm font-semibold"
+                            >
+                                <span x-text="showLevel.BU ? '✅ 展开 BU' : '❌ 折叠 BU'"></span>
+                            </button>
+                            <button
+                                @click="showLevel.SBU = !showLevel.SBU"
+                                :class="showLevel.SBU ? 'bg-gray-600' : 'bg-gray-400'"
+                                class="px-3 py-2 text-white rounded-lg hover:opacity-80 transition-colors text-sm font-semibold"
+                            >
+                                <span x-text="showLevel.SBU ? '✅ 展开 SBU' : '❌ 折叠 SBU'"></span>
+                            </button>
+                        </div>
+                        <button
+                            @click="toggleMonthlyData()"
+                            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
+                        >
+                            <span x-text="showMonthlyData ? '▼ 隐藏月度数据' : '▶ 显示月度数据'"></span>
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full border-collapse border border-gray-300 text-xs whitespace-nowrap">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="border border-gray-300 px-2 py-1 text-left font-medium text-gray-700">业务单位</th>
+                                    <th class="border border-gray-300 px-2 py-1 text-center font-medium text-gray-700">科目</th>
+                                    <template x-for="month in [1,2,3,4,5,6,7,8,9,10,11,12]" :key="month">
+                                        <th x-show="showMonthlyData" class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" x-text="month + '月'"></th>
+                                    </template>
+                                    <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700">Q1</th>
+                                    <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700">Q2</th>
+                                    <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700">Q3</th>
+                                    <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700">Q4</th>
+                                    <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700">全年</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(row, rowIdx) in flattenTableData" :key="'flat-' + rowIdx">
+                                    <tr x-show="isVisible(row.unit)" :class="[row.account.bgClass[row.unit.type], row.unit.type === 'COO' ? 'font-semibold' : '']">
+                                        <td class="border border-gray-300 px-2 py-1" :style="{
+                                            'padding-left': row.unit.type === 'COO' ? '8px' : 
+                                                           row.unit.type === 'BG' ? '16px' : 
+                                                           row.unit.type === 'BU' ? '24px' : '32px'
+                                        }">
+                                            <span class="inline-flex items-center">
+                                                <span class="mr-2 w-6 h-6 inline-block"></span>
+                                                <span x-text="row.unit.path"></span>
+                                            </span>
+                                        </td>
+                                        <td class="border border-gray-300 px-2 py-1 text-center text-gray-600" x-text="row.account.name"></td>
+                                        <template x-for="month in [1,2,3,4,5,6,7,8,9,10,11,12]" :key="month">
+                                            <td x-show="showMonthlyData" class="border border-gray-300 px-1 py-1 text-right text-gray-600">
+                                                <div x-text="row.account.isRate ? 
+                                                    formatRate(getMonthlyActualOrForecast(row.unit.name, row.unit.type, month, row.account.dataKey)) : 
+                                                    formatNumber(getMonthlyActualOrForecast(row.unit.name, row.unit.type, month, row.account.dataKey))">
+                                                </div>
+                                                <div class="text-gray-400 text-xs" x-text="row.account.isRate ? 
+                                                    formatRate(getMonthlyBudget(row.unit.name, row.unit.type, month, row.account.dataKey)) : 
+                                                    formatNumber(getMonthlyBudget(row.unit.name, row.unit.type, month, row.account.dataKey))">
+                                                </div>
+                                                <div class="text-xs" :class="getVarianceClass(getMonthlyVariance(row.unit.name, row.unit.type, month, row.account.dataKey))" 
+                                                    x-text="row.account.isRate ? 
+                                                        formatRateVariance(getMonthlyVariance(row.unit.name, row.unit.type, month, row.account.dataKey)) : 
+                                                        formatVariance(getMonthlyVariance(row.unit.name, row.unit.type, month, row.account.dataKey))">
+                                                </div>
+                                            </td>
+                                        </template>
+                                        <td class="border border-gray-300 px-1 py-1 text-right text-gray-600">
+                                            <div x-text="row.account.isRate ? 
+                                                formatRate(getQuarterlyActualOrForecast(row.unit.name, row.unit.type, 1, row.account.dataKey)) : 
+                                                formatNumber(getQuarterlyActualOrForecast(row.unit.name, row.unit.type, 1, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-gray-400 text-xs" x-text="row.account.isRate ? 
+                                                formatRate(getQuarterlyBudget(row.unit.name, row.unit.type, 1, row.account.dataKey)) : 
+                                                formatNumber(getQuarterlyBudget(row.unit.name, row.unit.type, 1, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-xs" :class="getVarianceClass(getQuarterlyVariance(row.unit.name, row.unit.type, 1, row.account.dataKey))" 
+                                                x-text="row.account.isRate ? 
+                                                    formatRateVariance(getQuarterlyVariance(row.unit.name, row.unit.type, 1, row.account.dataKey)) : 
+                                                    formatVariance(getQuarterlyVariance(row.unit.name, row.unit.type, 1, row.account.dataKey))">
+                                            </div>
+                                        </td>
+                                        <td class="border border-gray-300 px-1 py-1 text-right text-gray-600">
+                                            <div x-text="row.account.isRate ? 
+                                                formatRate(getQuarterlyActualOrForecast(row.unit.name, row.unit.type, 2, row.account.dataKey)) : 
+                                                formatNumber(getQuarterlyActualOrForecast(row.unit.name, row.unit.type, 2, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-gray-400 text-xs" x-text="row.account.isRate ? 
+                                                formatRate(getQuarterlyBudget(row.unit.name, row.unit.type, 2, row.account.dataKey)) : 
+                                                formatNumber(getQuarterlyBudget(row.unit.name, row.unit.type, 2, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-xs" :class="getVarianceClass(getQuarterlyVariance(row.unit.name, row.unit.type, 2, row.account.dataKey))" 
+                                                x-text="row.account.isRate ? 
+                                                    formatRateVariance(getQuarterlyVariance(row.unit.name, row.unit.type, 2, row.account.dataKey)) : 
+                                                    formatVariance(getQuarterlyVariance(row.unit.name, row.unit.type, 2, row.account.dataKey))">
+                                            </div>
+                                        </td>
+                                        <td class="border border-gray-300 px-1 py-1 text-right text-gray-600">
+                                            <div x-text="row.account.isRate ? 
+                                                formatRate(getQuarterlyActualOrForecast(row.unit.name, row.unit.type, 3, row.account.dataKey)) : 
+                                                formatNumber(getQuarterlyActualOrForecast(row.unit.name, row.unit.type, 3, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-gray-400 text-xs" x-text="row.account.isRate ? 
+                                                formatRate(getQuarterlyBudget(row.unit.name, row.unit.type, 3, row.account.dataKey)) : 
+                                                formatNumber(getQuarterlyBudget(row.unit.name, row.unit.type, 3, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-xs" :class="getVarianceClass(getQuarterlyVariance(row.unit.name, row.unit.type, 3, row.account.dataKey))" 
+                                                x-text="row.account.isRate ? 
+                                                    formatRateVariance(getQuarterlyVariance(row.unit.name, row.unit.type, 3, row.account.dataKey)) : 
+                                                    formatVariance(getQuarterlyVariance(row.unit.name, row.unit.type, 3, row.account.dataKey))">
+                                            </div>
+                                        </td>
+                                        <td class="border border-gray-300 px-1 py-1 text-right text-gray-600">
+                                            <div x-text="row.account.isRate ? 
+                                                formatRate(getQuarterlyActualOrForecast(row.unit.name, row.unit.type, 4, row.account.dataKey)) : 
+                                                formatNumber(getQuarterlyActualOrForecast(row.unit.name, row.unit.type, 4, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-gray-400 text-xs" x-text="row.account.isRate ? 
+                                                formatRate(getQuarterlyBudget(row.unit.name, row.unit.type, 4, row.account.dataKey)) : 
+                                                formatNumber(getQuarterlyBudget(row.unit.name, row.unit.type, 4, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-xs" :class="getVarianceClass(getQuarterlyVariance(row.unit.name, row.unit.type, 4, row.account.dataKey))" 
+                                                x-text="row.account.isRate ? 
+                                                    formatRateVariance(getQuarterlyVariance(row.unit.name, row.unit.type, 4, row.account.dataKey)) : 
+                                                    formatVariance(getQuarterlyVariance(row.unit.name, row.unit.type, 4, row.account.dataKey))">
+                                            </div>
+                                        </td>
+                                        <td class="border border-gray-300 px-1 py-1 text-right text-gray-600 font-bold">
+                                            <div x-text="row.account.isRate ? 
+                                                formatRate(getYearlyActualOrForecast(row.unit.name, row.unit.type, row.account.dataKey)) : 
+                                                formatNumber(getYearlyActualOrForecast(row.unit.name, row.unit.type, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-gray-400 text-xs" x-text="row.account.isRate ? 
+                                                formatRate(getYearlyBudget(row.unit.name, row.unit.type, row.account.dataKey)) : 
+                                                formatNumber(getYearlyBudget(row.unit.name, row.unit.type, row.account.dataKey))">
+                                            </div>
+                                            <div class="text-xs" :class="getVarianceClass(getYearlyVariance(row.unit.name, row.unit.type, row.account.dataKey))" 
+                                                x-text="row.account.isRate ? 
+                                                    formatRateVariance(getYearlyVariance(row.unit.name, row.unit.type, row.account.dataKey)) : 
+                                                    formatVariance(getYearlyVariance(row.unit.name, row.unit.type, row.account.dataKey))">
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GY Report -->
+    <div x-show="currentTab === 'gy'" x-cloak>
+        <div class="bg-white p-4 rounded-lg shadow">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">GY 季度业绩报告</h2>
+            <p class="text-gray-600 mb-6">季度BU/SBU层级数据展示 - 按BG分组</p>
+            
+            <!-- 提示信息：未加载数据时显示 -->
+            <div x-show="!coo4DataLoaded" class="p-8 text-center">
+                <div class="text-gray-500 mb-4">
+                    <svg class="w-16 h-16 mx-auto mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    <p class="text-lg">请先上传COO4数据文件</p>
+                    <p class="text-sm text-gray-400 mt-2">切换到「业绩展示（图形版）」标签页上传文件</p>
+                </div>
+            </div>
+            
+            <template x-for="bg in getBgList()" :key="bg">
+                <div class="bg-white p-4 rounded-lg shadow mt-6" x-show="coo4DataLoaded">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6 bg-blue-100 p-3 rounded" x-text="'【' + bg + '】'"></h2>
+                    
+                    <div class="mb-8">
+                        <h3 class="text-xl font-semibold text-gray-700 mb-4">表1：季度净利对比（销售版）</h3>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full border-collapse border border-gray-300 text-xs whitespace-nowrap">
+                                <thead>
+                                    <tr class="bg-orange-100">
+                                        <th class="border border-gray-300 px-3 py-2 text-left font-medium text-gray-700" rowspan="2" x-text="(bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU名称' : 'BU名称'"></th>
+                                        <th class="border border-gray-300 px-2 py-2 text-center font-medium text-gray-700" rowspan="2">科目</th>
+                                        <th class="border border-gray-300 px-2 py-2 text-center font-medium text-gray-700" colspan="2">Q1</th>
+                                        <th class="border border-gray-300 px-2 py-2 text-center font-medium text-gray-700" colspan="2">Q2</th>
+                                        <th class="border border-gray-300 px-2 py-2 text-center font-medium text-gray-700" colspan="2">Q3</th>
+                                        <th class="border border-gray-300 px-2 py-2 text-center font-medium text-gray-700" colspan="2">Q4</th>
+                                        <th class="border border-gray-300 px-2 py-2 text-center font-medium text-gray-700" colspan="2">全年</th>
+                                    </tr>
+                                    <tr class="bg-orange-50">
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">预算</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">实际/预估</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">预算</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">实际/预估</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">预算</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">实际/预估</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">预算</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">实际/预估</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">预算</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">实际/预估</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="unit in (bg === '散热BU' || bg === '华东应用创新技术中心') ? getSbuListForBg(bg) : getBuListForBg(bg)" :key="unit">
+                                        <tr class="hover:bg-gray-50">
+                                            <td class="border border-gray-300 px-3 py-2 font-medium text-gray-800" x-text="unit"></td>
+                                            <td class="border border-gray-300 px-2 py-2 text-center text-gray-700">净利润</td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatNumber(getQuarterlyBudget(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 1, '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-800 font-medium" x-text="formatNumber(getQuarterlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 1, '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatNumber(getQuarterlyBudget(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 2, '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-800 font-medium" x-text="formatNumber(getQuarterlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 2, '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatNumber(getQuarterlyBudget(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 3, '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-800 font-medium" x-text="formatNumber(getQuarterlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 3, '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatNumber(getQuarterlyBudget(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 4, '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-800 font-medium" x-text="formatNumber(getQuarterlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 4, '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatNumber(getYearlyBudget(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', '税后净利润（财报）', 'sales'))"></td>
+                                            <td class="border border-gray-300 px-1 py-1 text-right text-gray-800 font-medium" x-text="formatNumber(getYearlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', '税后净利润（财报）', 'sales'))"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 表2：各科目季度数据（产值版） -->
+                    <div class="mb-8">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-semibold text-gray-700">表2：各科目季度数据（产值版）</h3>
+                            <div class="flex gap-2">
+                                <button
+                                    @click="toggleTable2Variable(bg)"
+                                    :class="(table2VariableExpanded && table2VariableExpanded[bg]) ? 'bg-orange-600' : 'bg-orange-400'"
+                                    class="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-colors flex items-center gap-2"
+                                >
+                                    <span x-text="(table2VariableExpanded && table2VariableExpanded[bg]) ? '▼ 变动制费' : '▶ 变动制费'"></span>
+                                </button>
+                                <button
+                                    @click="toggleTable2Fixed(bg)"
+                                    :class="(table2FixedExpanded && table2FixedExpanded[bg]) ? 'bg-purple-600' : 'bg-purple-400'"
+                                    class="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-colors flex items-center gap-2"
+                                >
+                                    <span x-text="(table2FixedExpanded && table2FixedExpanded[bg]) ? '▼ 固定制费' : '▶ 固定制费'"></span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full border-collapse border border-gray-300 text-xs whitespace-nowrap">
+                                <thead>
+                                    <tr class="bg-blue-100">
+                                        <th class="border border-gray-300 px-3 py-2 text-left font-medium text-gray-700" x-text="(bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU名称' : 'BU名称'"></th>
+                                        <th class="border border-gray-300 px-2 py-2 text-center font-medium text-gray-700">科目</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">Q1</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">Q2</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">Q3</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">Q4</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">全年</th>
+                                    </tr>
+                                    <tr class="bg-blue-50">
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="unit in (bg === '散热BU' || bg === '华东应用创新技术中心') ? getSbuListForBg(bg) : getBuListForBg(bg)" :key="unit">
+                                        <template x-for="account in getRequiredAccounts()" :key="account">
+                                            <tr x-show="shouldShowAccount(account, 'table2', bg)" :class="account === '产值' ? 'bg-blue-50 font-semibold' : ''">
+                                                <td class="border border-gray-300 px-3 py-1 font-medium text-gray-800" x-text="account === getRequiredAccounts()[0] ? unit : ''"></td>
+                                                <td class="border border-gray-300 px-2 py-1 text-center text-gray-600" x-text="account"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-700" x-text="formatNumber(getQuarterlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 1, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getQuarterlyPercentOfOutput(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 1, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-700" x-text="formatNumber(getQuarterlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 2, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getQuarterlyPercentOfOutput(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 2, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-700" x-text="formatNumber(getQuarterlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 3, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getQuarterlyPercentOfOutput(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 3, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-700" x-text="formatNumber(getQuarterlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 4, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getQuarterlyPercentOfOutput(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', 4, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-800 font-medium" x-text="formatNumber(getYearlyActualOrForecast(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getYearlyPercentOfOutput(unit, (bg === '散热BU' || bg === '华东应用创新技术中心') ? 'SBU' : 'BU', account, 'production'))"></td>
+                                            </tr>
+                                        </template>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 表3：SBU层级各科目季度数据（产值版） -->
+                    <div class="mb-8">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-xl font-semibold text-gray-700">表3：SBU层级各科目季度数据（产值版）</h3>
+                            <div class="flex gap-2">
+                                <button
+                                    @click="toggleTable3Variable(bg)"
+                                    :class="(table3VariableExpanded && table3VariableExpanded[bg]) ? 'bg-orange-600' : 'bg-orange-400'"
+                                    class="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-colors flex items-center gap-2"
+                                >
+                                    <span x-text="(table3VariableExpanded && table3VariableExpanded[bg]) ? '▼ 变动制费' : '▶ 变动制费'"></span>
+                                </button>
+                                <button
+                                    @click="toggleTable3Fixed(bg)"
+                                    :class="(table3FixedExpanded && table3FixedExpanded[bg]) ? 'bg-purple-600' : 'bg-purple-400'"
+                                    class="px-4 py-2 text-white rounded-lg hover:opacity-90 transition-colors flex items-center gap-2"
+                                >
+                                    <span x-text="(table3FixedExpanded && table3FixedExpanded[bg]) ? '▼ 固定制费' : '▶ 固定制费'"></span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full border-collapse border border-gray-300 text-xs whitespace-nowrap">
+                                <thead>
+                                    <tr class="bg-green-100">
+                                        <th class="border border-gray-300 px-3 py-2 text-left font-medium text-gray-700">SBU名称</th>
+                                        <th class="border border-gray-300 px-2 py-2 text-center font-medium text-gray-700">科目</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">Q1</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">Q2</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">Q3</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">Q4</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-700" colspan="2">全年</th>
+                                    </tr>
+                                    <tr class="bg-green-50">
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">金额</th>
+                                        <th class="border border-gray-300 px-1 py-1 text-center font-medium text-gray-600">占产值%</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="sbu in getSbuListForBg(bg)" :key="sbu">
+                                        <template x-for="account in getRequiredAccounts()" :key="account">
+                                            <tr x-show="shouldShowAccount(account, 'table3', bg)" :class="account === '产值' ? 'bg-green-50 font-semibold' : ''">
+                                                <td class="border border-gray-300 px-3 py-1 font-medium text-gray-800" x-text="account === getRequiredAccounts()[0] ? sbu : ''"></td>
+                                                <td class="border border-gray-300 px-2 py-1 text-center text-gray-600" x-text="account"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-700" x-text="formatNumber(getQuarterlyActualOrForecast(sbu, 'SBU', 1, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getQuarterlyPercentOfOutput(sbu, 'SBU', 1, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-700" x-text="formatNumber(getQuarterlyActualOrForecast(sbu, 'SBU', 2, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getQuarterlyPercentOfOutput(sbu, 'SBU', 2, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-700" x-text="formatNumber(getQuarterlyActualOrForecast(sbu, 'SBU', 3, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getQuarterlyPercentOfOutput(sbu, 'SBU', 3, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-700" x-text="formatNumber(getQuarterlyActualOrForecast(sbu, 'SBU', 4, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getQuarterlyPercentOfOutput(sbu, 'SBU', 4, account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-800 font-medium" x-text="formatNumber(getYearlyActualOrForecast(sbu, 'SBU', account, 'production'))"></td>
+                                                <td class="border border-gray-300 px-1 py-1 text-right text-gray-600" x-text="formatPercent(getYearlyPercentOfOutput(sbu, 'SBU', account, 'production'))"></td>
+                                            </tr>
+                                        </template>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <script>
+        function dashboard() {
+            return {
+                currentTab: 'chart',
+                coo4FileInfo: { name: '', lastModified: '' },
+                coo4ErrorMessage: '',
+                coo4DataLoaded: false,
+                coo4Data: {},
+                coo4Year: '',
+                buMappingLoaded: false,
+                buMapping: [],
+                actualMonth: 6,
+                showMonthlyData: false,
+                showLevel: { COO: true, BG: true, BU: false, SBU: false },
+                forceUpdateKey: 0,
+                finalDisplayUnits: [],
+                selectedLevels: {
+                    coo: '',
+                    bg: '',
+                    bu: '',
+                    sbu: ''
+                },
+                selectedAccount: '',
+                // GY Report 状态变量
+                table2VariableExpanded: false,
+                table2FixedExpanded: false,
+                table3VariableExpanded: false,
+                table3FixedExpanded: false,
+                options: {
+                    coo: [],
+                    bg: [],
+                    bu: [],
+                    sbu: [],
+                    account: []
+                },
+                filteredOptions: {
+                    coo: [],
+                    bg: [],
+                    bu: [],
+                    sbu: [],
+                    account: []
+                },
+                searchTerms: {
+                    coo: '',
+                    bg: '',
+                    bu: '',
+                    sbu: '',
+                    account: ''
+                },
+                chart: null,
+                chartInstances: [],
+                additionalCharts: [],
+                // 数据缓存
+                dataCache: {},
+                budgetCache: {},
+                aggregateCache: {},
+                tableDataCache: {},
+                // 快速访问的数据索引
+                dataIndex: {},
+                dataTableAccounts: [
+                    {name: '销售收入', bgClass: {COO: 'bg-blue-50', BG: 'bg-green-50', BU: 'bg-yellow-50', SBU: 'bg-gray-50'}, isRate: false, dataKey: '销售收入'},
+                    {name: '净利润', bgClass: {COO: 'bg-blue-100', BG: 'bg-green-100', BU: 'bg-yellow-100', SBU: 'bg-gray-100'}, isRate: false, dataKey: '税后净利润（财报）'},
+                    {name: '净利润%', bgClass: {COO: 'bg-blue-200', BG: 'bg-green-200', BU: 'bg-yellow-200', SBU: 'bg-gray-200'}, isRate: true, dataKey: '税后净利润率（财报）'}
+                ],
+
+                isVisible(unit) {
+                    return this.showLevel[unit.type];
+                },
+
+                toggleMonthlyData() {
+                    this.showMonthlyData = !this.showMonthlyData;
+                },
+
+                precomputeTableData() {
+                    if (!this.coo4DataLoaded) return;
+                    
+                    this.tableDataCache = {};
+                    const dataType = 'sales';
+                    
+                    this.finalDisplayUnits.forEach(unit => {
+                        this.dataTableAccounts.forEach(account => {
+                            const cacheKey = `${unit.name}_${account.dataKey}`;
+                            this.tableDataCache[cacheKey] = {
+                                monthly: {},
+                                quarterly: {},
+                                yearly: {}
+                            };
+                            
+                            for (let month = 1; month <= 12; month++) {
+                                this.tableDataCache[cacheKey].monthly[month] = {
+                                    actual: this.getMonthlyActualOrForecast(unit.name, unit.type, month, account.dataKey),
+                                    budget: this.getMonthlyBudget(unit.name, unit.type, month, account.dataKey),
+                                    variance: this.getMonthlyVariance(unit.name, unit.type, month, account.dataKey)
+                                };
+                            }
+                            
+                            for (let quarter = 1; quarter <= 4; quarter++) {
+                                this.tableDataCache[cacheKey].quarterly[quarter] = {
+                                    actual: this.getQuarterlyActualOrForecast(unit.name, unit.type, quarter, account.dataKey),
+                                    budget: this.getQuarterlyBudget(unit.name, unit.type, quarter, account.dataKey),
+                                    variance: this.getQuarterlyVariance(unit.name, unit.type, quarter, account.dataKey)
+                                };
+                            }
+                            
+                            this.tableDataCache[cacheKey].yearly = {
+                                actual: this.getYearlyActualOrForecast(unit.name, unit.type, account.dataKey),
+                                budget: this.getYearlyBudget(unit.name, unit.type, account.dataKey),
+                                variance: this.getYearlyVariance(unit.name, unit.type, account.dataKey)
+                            };
+                        });
+                    });
+                },
+
+                get flattenTableData() {
+                    const rows = [];
+                    this.finalDisplayUnits.forEach((unit, unitIdx) => {
+                        this.dataTableAccounts.forEach((account, accountIdx) => {
+                            rows.push({
+                                unit: unit,
+                                unitIdx: unitIdx,
+                                account: account,
+                                accountIdx: accountIdx
+                            });
+                        });
+                    });
+                    return rows;
+                },
+
+
+
+                getSbuListForBu(buName) {
+                    if (buName === '东台模组') {
+                        return ['键盘A', '触控'];
+                    } else if (buName === '智能穿戴BU') {
+                        return ['智能穿戴SBU', 'HINGE-模组'];
+                    } else if (buName === 'Frame BU') {
+                        return ['华东Frame BU', '华东Assembly BU'];
+                    } else if (buName === '扬州CNC') {
+                        return ['扬州CNC-A', '扬州CNC-NA', '散热压铸'];
+                    } else if (buName === '散热BU' || buName === '华东应用创新技术中心') {
+                        if (buName === '华东应用创新技术中心') {
+                            return ['消费电源SBU', '数据中心电源SBU'];
+                        }
+                        return ['散热车载SBU', '散热车载-钎焊'];
+                    } else if (buName === '苏州CNC') {
+                        return ['苏州CNC'];
+                    } else if (buName === '越南CNC') {
+                        return ['越南CNC'];
+                    } else if (buName === 'MIM') {
+                        return ['MIM'];
+                    } else if (buName === 'TVC') {
+                        return ['TVC'];
+                    }
+                    return [];
+                },
+
+                onPageLoad() {
+                    this.setupEventListeners();
+                },
+
+                setupEventListeners() {
+                    document.addEventListener('click', (e) => {
+                        if (!e.target.closest('.dropdown-container')) {
+                            this.hideAllDropdowns();
+                        }
+                    });
+                },
+
+                hideAllDropdowns() {
+                    ['coo', 'bg', 'bu', 'sbu', 'account'].forEach(type => {
+                        if (this.$refs[`${type}Dropdown`]) {
+                            this.$refs[`${type}Dropdown`].classList.add('hidden');
+                        }
+                    });
+                },
+
+                handleCoo4FileDrop(event) {
+                    const files = Array.from(event.dataTransfer.files);
+                    if (files.length > 0) {
+                        this.processCoo4File(files[0]);
+                    }
+                },
+
+                handleCoo4FileSelect(event) {
+                    const file = event.target.files[0];
+                    if (file) {
+                        this.processCoo4File(file);
+                    }
+                },
+
+                processCoo4File(file) {
+                    this.coo4FileInfo.name = file.name;
+                    this.coo4FileInfo.lastModified = new Date(file.lastModified).toLocaleString();
+
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = new Uint8Array(e.target.result);
+                            const workbook = XLSX.read(data, { type: 'array' });
+
+                            const requiredSheets = {
+                                salesActual: '实际销售版即席',
+                                productionActual: '实际产值版即席',
+                                salesForecast: '销售版滚动预测即席',
+                                productionForecast: '产值版滚动预测即席',
+                                salesBudget: '销售版预算即席',
+                                productionBudget: '产值版预算即席',
+                                buMapping: 'BU关系对照表'
+                            };
+
+                            const businessSheets = ['salesActual', 'productionActual', 'salesForecast', 'productionForecast', 'salesBudget', 'productionBudget'];
+                            let missingSheets = [];
+
+                            for (const key of businessSheets) {
+                                if (!workbook.SheetNames.includes(requiredSheets[key])) {
+                                    missingSheets.push(requiredSheets[key]);
+                                }
+                            }
+
+                            if (!workbook.SheetNames.includes(requiredSheets.buMapping)) {
+                                missingSheets.push(requiredSheets.buMapping);
+                            }
+
+                            if (missingSheets.length > 0) {
+                                this.coo4ErrorMessage = `找不到Sheet: ${missingSheets.join(', ')}`;
+                                return;
+                            }
+
+                            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                            const yearCell = firstSheet['E2'];
+                            if (yearCell) {
+                                this.coo4Year = yearCell.v.toString();
+                            }
+
+                            const buMappingSheet = workbook.Sheets[requiredSheets.buMapping];
+                            const buMappingJson = XLSX.utils.sheet_to_json(buMappingSheet);
+
+                            this.buMapping = buMappingJson.map(item => {
+                                return {
+                                    unitName: item['单位名称'] || item['A'] || item['Col A'] || Object.values(item)[0] || '',
+                                    level: item['层级定义'] || item['B'] || item['Col B'] || Object.values(item)[1] || '',
+                                    sbuName: item['SBU名称'] || item['C'] || item['Col C'] || Object.values(item)[2] || '',
+                                    buName: item['BU名称'] || item['D'] || item['Col D'] || Object.values(item)[3] || '',
+                                    bgName: item['BG名称'] || item['E'] || item['Col E'] || Object.values(item)[4] || '',
+                                    cooName: item['COO名称'] || item['F'] || item['Col F'] || Object.values(item)[5] || '',
+                                    isDeleted: item['是否删除'] || item['G'] || item['Col G'] || Object.values(item)[6] || ''
+                                };
+                            }).filter(item => item.isDeleted !== '是');
+
+                            this.buMappingLoaded = true;
+
+                            this.coo4Data = {
+                                salesActual: this.parseCoo4Sheet(workbook.Sheets[requiredSheets.salesActual], requiredSheets.salesActual),
+                                productionActual: this.parseCoo4Sheet(workbook.Sheets[requiredSheets.productionActual], requiredSheets.productionActual),
+                                salesForecast: this.parseCoo4Sheet(workbook.Sheets[requiredSheets.salesForecast], requiredSheets.salesForecast),
+                                productionForecast: this.parseCoo4Sheet(workbook.Sheets[requiredSheets.productionForecast], requiredSheets.productionForecast),
+                                salesBudget: this.parseCoo4Sheet(workbook.Sheets[requiredSheets.salesBudget], requiredSheets.salesBudget),
+                                productionBudget: this.parseCoo4Sheet(workbook.Sheets[requiredSheets.productionBudget], requiredSheets.productionBudget)
+                            };
+
+                            this.buildDataIndex();
+
+                            this.coo4DataLoaded = true;
+                            this.coo4ErrorMessage = '';
+                            this.finalDisplayUnits = [...this.getCompleteUnitList()];
+                            this.precomputeTableData();
+
+                            this.updateOptions();
+                            this.updateAccountOptions();
+
+                        } catch (error) {
+                            this.coo4ErrorMessage = '解析COO4文件失败，请检查文件格式';
+                            console.error(error);
+                        }
+                    };
+                    reader.readAsArrayBuffer(file);
+                },
+
+                parseCoo4Sheet(worksheet, sheetName) {
+                    const range = XLSX.utils.decode_range(worksheet['!ref']);
+                    const data = [];
+
+                    for (let R = 3; R <= range.e.r; R++) {
+                        const row = {};
+                        const values = [];
+
+                        for (let C = 0; C <= range.e.c; C++) {
+                            const cell = worksheet[XLSX.utils.encode_cell({ r: R, c: C })];
+                            values.push(cell ? cell.v : '');
+                        }
+
+                        row.unitName = values[2] || '';
+
+                        let accountName = values[3] || '';
+                        if (accountName.includes(' - ')) {
+                            accountName = accountName.split(' - ').pop();
+                        }
+                        row.accountName = accountName;
+
+                        row.months = [];
+                        for (let i = 4; i <= 15; i++) {
+                            const value = values[i];
+                            const numValue = parseFloat(value);
+                            row.months.push(isNaN(numValue) ? 0 : numValue);
+                        }
+
+                        if (row.unitName && row.accountName) {
+                            data.push(row);
+                        }
+                    }
+
+                    return data;
+                },
+
+                buildDataIndex() {
+                    this.dataCache = {};
+                    this.budgetCache = {};
+                    this.dataIndex = {};
+                    
+                    const dataKeys = ['salesActual', 'productionActual', 'salesForecast', 'productionForecast', 'salesBudget', 'productionBudget'];
+                    
+                    dataKeys.forEach(dataKey => {
+                        if (this.coo4Data[dataKey]) {
+                            this.dataIndex[dataKey] = {};
+                            this.coo4Data[dataKey].forEach(row => {
+                                const unitName = this.normalizeName(row.unitName);
+                                const accountName = row.accountName;
+                                
+                                if (!this.dataIndex[dataKey][unitName]) {
+                                    this.dataIndex[dataKey][unitName] = {};
+                                }
+                                this.dataIndex[dataKey][unitName][accountName] = row.months;
+                            });
+                        }
+                    });
+                },
+
+                clearCache() {
+                    this.dataCache = {};
+                    this.budgetCache = {};
+                    this.aggregateCache = {};
+                    this.tableDataCache = {};
+                },
+
+                updateOptions() {
+                    this.options.coo = [...new Set(this.buMapping.map(item => item.cooName).filter(Boolean))];
+                    this.filteredOptions.coo = [...this.options.coo];
+                    this.updateBgOptions();
+                    this.updateBuOptions();
+                    this.updateSbuOptions();
+                },
+
+                updateBgOptions() {
+                    let filteredMapping = this.buMapping;
+                    if (this.selectedLevels.coo) {
+                        filteredMapping = filteredMapping.filter(item => item.cooName === this.selectedLevels.coo);
+                    }
+                    this.options.bg = [...new Set(filteredMapping.map(item => item.bgName).filter(Boolean))];
+                    this.filteredOptions.bg = [...this.options.bg];
+                },
+
+                updateBuOptions() {
+                    let filteredMapping = this.buMapping;
+                    if (this.selectedLevels.coo) {
+                        filteredMapping = filteredMapping.filter(item => item.cooName === this.selectedLevels.coo);
+                    }
+                    if (this.selectedLevels.bg) {
+                        filteredMapping = filteredMapping.filter(item => item.bgName === this.selectedLevels.bg);
+                    }
+                    this.options.bu = [...new Set(filteredMapping.map(item => item.buName).filter(Boolean))];
+                    this.filteredOptions.bu = [...this.options.bu];
+                },
+
+                updateSbuOptions() {
+                    let filteredMapping = this.buMapping;
+                    if (this.selectedLevels.coo) {
+                        filteredMapping = filteredMapping.filter(item => item.cooName === this.selectedLevels.coo);
+                    }
+                    if (this.selectedLevels.bg) {
+                        filteredMapping = filteredMapping.filter(item => item.bgName === this.selectedLevels.bg);
+                    }
+                    if (this.selectedLevels.bu) {
+                        filteredMapping = filteredMapping.filter(item => item.buName === this.selectedLevels.bu);
+                    }
+                    this.options.sbu = [...new Set(filteredMapping.map(item => item.sbuName).filter(Boolean))];
+                    this.filteredOptions.sbu = [...this.options.sbu];
+                },
+
+                updateAccountOptions() {
+                    if (!this.coo4Data.salesActual) return;
+
+                    const dataType = document.querySelector('input[name="dataType"]:checked').value;
+
+                    const sheetsToUse = dataType === 'sales' ?
+                        ['salesActual', 'salesForecast', 'salesBudget'] :
+                        ['productionActual', 'productionForecast', 'productionBudget'];
+
+                    const accounts = new Set();
+                    sheetsToUse.forEach(sheet => {
+                        if (this.coo4Data[sheet]) {
+                            this.coo4Data[sheet].forEach(row => {
+                                if (row.accountName) {
+                                    accounts.add(row.accountName);
+                                }
+                            });
+                        }
+                    });
+
+                    this.options.account = [...accounts].sort();
+                    this.filteredOptions.account = [...this.options.account];
+
+                    if (this.selectedAccount && !this.options.account.includes(this.selectedAccount)) {
+                        this.selectedAccount = '';
+                    }
+                },
+
+                showDropdown(type) {
+                    this.$refs[`${type}Dropdown`].classList.remove('hidden');
+                },
+
+                hideDropdown(type) {
+                    this.$refs[`${type}Dropdown`].classList.add('hidden');
+                },
+
+                filterDropdown(type) {
+                    let searchTerm = '';
+                    if (type === 'account') {
+                        searchTerm = this.selectedAccount.toLowerCase();
+                    } else {
+                        searchTerm = this.selectedLevels[type].toLowerCase();
+                    }
+
+                    if (!searchTerm) {
+                        searchTerm = this.searchTerms[type].toLowerCase();
+                    }
+
+                    this.filteredOptions[type] = this.options[type].filter(option =>
+                        option.toLowerCase().includes(searchTerm)
+                    );
+                },
+
+                selectOption(type, value) {
+                    if (type === 'account') {
+                        this.selectedAccount = value;
+                    } else {
+                        this.selectedLevels[type] = value;
+                    }
+
+                    this.hideDropdown(type);
+                    this.searchTerms[type] = '';
+
+                    if (type === 'coo') {
+                        this.selectedLevels.bg = '';
+                        this.selectedLevels.bu = '';
+                        this.selectedLevels.sbu = '';
+                        this.updateBgOptions();
+                        this.updateBuOptions();
+                        this.updateSbuOptions();
+                    } else if (type === 'bg') {
+                        this.selectedLevels.bu = '';
+                        this.selectedLevels.sbu = '';
+                        this.updateBuOptions();
+                        this.updateSbuOptions();
+                    } else if (type === 'bu') {
+                        this.selectedLevels.sbu = '';
+                        this.updateSbuOptions();
+                    }
+
+                    this.generateChart();
+                },
+
+                handleEnterKey(type) {
+                    this.hideDropdown(type);
+                    this.searchTerms[type] = '';
+
+                    if (type === 'coo') {
+                        this.selectedLevels.bg = '';
+                        this.selectedLevels.bu = '';
+                        this.selectedLevels.sbu = '';
+                        this.updateBgOptions();
+                        this.updateBuOptions();
+                        this.updateSbuOptions();
+                    } else if (type === 'bg') {
+                        this.selectedLevels.bu = '';
+                        this.selectedLevels.sbu = '';
+                        this.updateBuOptions();
+                        this.updateSbuOptions();
+                    } else if (type === 'bu') {
+                        this.selectedLevels.sbu = '';
+                        this.updateSbuOptions();
+                    }
+
+                    this.generateChart();
+                },
+
+                generateChart() {
+                    if (!this.buMappingLoaded || !this.coo4DataLoaded) return;
+                    if (!this.selectedAccount) return;
+
+                    this.clearCache();
+
+                    const actualMonth = parseInt(this.actualMonth);
+                    const dataType = document.querySelector('input[name="dataType"]:checked').value;
+
+                    const chartsData = this.generateChartsData(actualMonth, dataType);
+                    const colors = ['#52c41a', '#1890ff', '#faad14', '#f5222d', '#722ed1', '#13c2c2', '#eb2f96', '#fa8c16', '#73d13d', '#36cfc9'];
+
+                    if (chartsData.length > 0) {
+                        this.renderChart('chart-container', chartsData[0], actualMonth, 0, colors[0]);
+
+                        this.additionalCharts = chartsData.slice(1);
+
+                        setTimeout(() => {
+                            this.additionalCharts.forEach((chartData, index) => {
+                                const colorIndex = (index + 1) % colors.length;
+                                this.renderChart('chart-container-' + index, chartData, actualMonth, index + 1, colors[colorIndex]);
+                            });
+                        }, 50);
+
+                        setTimeout(() => {
+                            this.renderQuarterlyChart('quarterly-chart-container', chartsData[0], actualMonth, dataType, colors[0]);
+
+                            this.additionalCharts.forEach((chartData, index) => {
+                                const colorIndex = (index + 1) % colors.length;
+                                this.renderQuarterlyChart('quarterly-chart-container-' + index, chartData, actualMonth, dataType, colors[colorIndex]);
+                            });
+                        }, 100);
+                    } else {
+                        this.additionalCharts = [];
+                    }
+                },
+
+                renderChart(containerId, chartData, actualMonth, chartIndex, color) {
+                    const container = document.getElementById(containerId);
+                    if (!container) return;
+
+                    let chartInstance = this.chartInstances.find(chart => chart._containerId === containerId);
+                    if (!chartInstance) {
+                        chartInstance = echarts.init(container);
+                        chartInstance._containerId = containerId;
+                        this.chartInstances.push(chartInstance);
+                    }
+
+                    const chartOption = this.prepareChartOptionWithMultipleCharts([chartData], actualMonth, chartIndex, color);
+                    chartOption.color = [color, color, '#666666'];
+                    chartInstance.setOption(chartOption, true);
+                },
+
+                renderQuarterlyChart(containerId, chartData, actualMonth, dataType, color) {
+                    const container = document.getElementById(containerId);
+                    if (!container) return;
+
+                    let chartInstance = this.chartInstances.find(chart => chart._containerId === containerId);
+                    if (!chartInstance) {
+                        chartInstance = echarts.init(container);
+                        chartInstance._containerId = containerId;
+                        this.chartInstances.push(chartInstance);
+                    }
+
+                    const quarterlyData = this.calculateQuarterlyData(chartData, dataType, actualMonth);
+                    const option = this.createQuarterlyChartOption(quarterlyData, dataType, chartData, actualMonth, color);
+                    chartInstance.setOption(option, true);
+                },
+
+                createQuarterlyChartOption(quarterlyData, dataType, chartData, actualMonth, color) {
+                    const isRateAccount = this.selectedAccount.includes('率');
+
+                    function formatNumber(num) {
+                        if (isRateAccount) {
+                            if (Math.abs(num) > 1) {
+                                return num.toFixed(2) + '%';
+                            } else {
+                                return (num * 100).toFixed(2) + '%';
+                            }
+                        } else {
+                            return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                        }
+                    }
+
+                    return {
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: {
+                                type: 'shadow'
+                            },
+                            formatter: function(params) {
+                                let result = params[0].name + '<br/>';
+                                params.forEach(param => {
+                                    let value = param.value;
+                                    if (isRateAccount) {
+                                        value = (value * 100).toFixed(2) + '%';
+                                    } else {
+                                        value = Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                                    }
+                                    result += `${param.marker}${param.seriesName}: ${value}<br/>`;
+                                });
+                                return result;
+                            }
+                        },
+                        legend: {
+                            data: ['实际+预测', '预算'],
+                            top: 0
+                        },
+                        grid: {
+                            left: '3%',
+                            right: '4%',
+                            bottom: '3%',
+                            containLabel: true
+                        },
+                        xAxis: {
+                            type: 'category',
+                            data: ['Q1', 'Q2', 'Q3', 'Q4', '全年'],
+                            axisLabel: {
+                                rotate: 0
+                            }
+                        },
+                        yAxis: {
+                            type: 'value',
+                            axisLabel: {
+                                formatter: function(value) {
+                                    if (isRateAccount) {
+                                        return (value * 100).toFixed(0) + '%';
+                                    } else {
+                                        return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                                    }
+                                }
+                            }
+                        },
+                        series: [
+                            {
+                                name: '实际+预测',
+                                type: 'bar',
+                                data: [
+                                    quarterlyData.Q1.actual + quarterlyData.Q1.forecast,
+                                    quarterlyData.Q2.actual + quarterlyData.Q2.forecast,
+                                    quarterlyData.Q3.actual + quarterlyData.Q3.forecast,
+                                    quarterlyData.Q4.actual + quarterlyData.Q4.forecast,
+                                    quarterlyData.year.actual + quarterlyData.year.forecast
+                                ],
+                                itemStyle: {
+                                    color: color
+                                },
+                                label: {
+                                    show: true,
+                                    position: 'top',
+                                    formatter: function(params) {
+                                        return formatNumber(params.value);
+                                    }
+                                }
+                            },
+                            {
+                                name: '预算',
+                                type: 'bar',
+                                data: [
+                                    quarterlyData.Q1.budget,
+                                    quarterlyData.Q2.budget,
+                                    quarterlyData.Q3.budget,
+                                    quarterlyData.Q4.budget,
+                                    quarterlyData.year.budget
+                                ],
+                                itemStyle: {
+                                    color: '#666'
+                                },
+                                label: {
+                                    show: true,
+                                    position: 'top',
+                                    formatter: function(params) {
+                                        return formatNumber(params.value);
+                                    }
+                                }
+                            }
+                        ]
+                    };
+                },
+
+                calculateQuarterlyData(chartData, dataType, actualMonth) {
+                    const quarterlyData = {
+                        Q1: { actual: 0, forecast: 0, budget: 0 },
+                        Q2: { actual: 0, forecast: 0, budget: 0 },
+                        Q3: { actual: 0, forecast: 0, budget: 0 },
+                        Q4: { actual: 0, forecast: 0, budget: 0 },
+                        year: { actual: 0, forecast: 0, budget: 0 }
+                    };
+
+                    for (let i = 0; i < 4; i++) {
+                        const quarter = `Q${i + 1}`;
+                        const startMonth = i * 3;
+                        const endMonth = startMonth + 2;
+
+                        for (let j = startMonth; j <= endMonth; j++) {
+                            if (j < actualMonth) {
+                                quarterlyData[quarter].actual += chartData.salesData[j];
+                                quarterlyData.year.actual += chartData.salesData[j];
+                            } else {
+                                quarterlyData[quarter].forecast += chartData.salesData[j];
+                                quarterlyData.year.forecast += chartData.salesData[j];
+                            }
+                            quarterlyData[quarter].budget += chartData.budgetData[j];
+                            quarterlyData.year.budget += chartData.budgetData[j];
+                        }
+                    }
+
+                    return quarterlyData;
+                },
+
+                prepareChartOptionWithMultipleCharts(chartDataList, actualMonth, chartIndex, color) {
+                    const isRateAccount = this.selectedAccount.includes('率');
+                    
+                    // 千位分隔符格式化函数
+                    function formatNumber(num) {
+                        if (isRateAccount) {
+                            if (Math.abs(num) > 1) {
+                                return num.toFixed(2) + '%';
+                            } else {
+                                return (num * 100).toFixed(2) + '%';
+                            }
+                        } else {
+                            return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                        }
+                    }
+
+                    // 分离实际和预测数据
+                    const actualData = [];
+                    const forecastData = [];
+                    const budgetData = chartDataList[0].budgetData;
+                    
+                    for (let i = 0; i < 12; i++) {
+                        if (i < actualMonth) {
+                            actualData.push(chartDataList[0].salesData[i]);
+                            forecastData.push(null);
+                        } else {
+                            actualData.push(null);
+                            forecastData.push(chartDataList[0].salesData[i]);
+                        }
+                    }
+                    
+                    // 确保实际和预测数据在实际月份位置连接
+                    if (actualMonth > 0 && actualMonth < 12) {
+                        forecastData[actualMonth - 1] = chartDataList[0].salesData[actualMonth - 1];
+                    }
+
+                    const chartName = chartDataList[0].name || '';
+                    
+                    return {
+                        title: {
+                            text: chartName,
+                            left: 'center',
+                            top: 10,
+                            fontSize: 14
+                        },
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: {
+                                type: 'cross'
+                            },
+                            formatter: function(params) {
+                                let result = params[0].name + '<br/>';
+                                params.forEach(param => {
+                                    if (param.value !== null && param.value !== undefined) {
+                                        let value = param.value;
+                                        if (isRateAccount) {
+                                            value = (value * 100).toFixed(2) + '%';
+                                        } else {
+                                            value = Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                                        }
+                                        result += `${param.marker}${param.seriesName}: ${value}<br/>`;
+                                    }
+                                });
+                                return result;
+                            }
+                        },
+                        legend: {
+                            data: ['实际', '预测', '预算'],
+                            top: 35
+                        },
+                        emphasis: {
+                            blurScope: 'coordinateSystem'
+                        },
+                        blur: {
+                            label: {
+                                show: false
+                            },
+                            lineStyle: {
+                                opacity: 0.3
+                            },
+                            itemStyle: {
+                                opacity: 0.3
+                            }
+                        },
+                        grid: {
+                            left: '3%',
+                            right: '4%',
+                            bottom: '3%',
+                            top: 80,
+                            containLabel: true
+                        },
+                        xAxis: {
+                            type: 'category',
+                            data: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                            axisPointer: {
+                                type: 'shadow'
+                            }
+                        },
+                        yAxis: {
+                            type: 'value',
+                            axisLabel: {
+                                formatter: function(value) {
+                                    if (isRateAccount) {
+                                        return (value * 100).toFixed(1) + '%';
+                                    } else {
+                                        return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                                    }
+                                }
+                            }
+                        },
+                        series: [
+                            {
+                                name: '实际',
+                                type: 'line',
+                                data: actualData,
+                                smooth: true,
+                                symbol: 'circle',
+                                symbolSize: 6,
+                                lineStyle: {
+                                    width: 2,
+                                    type: 'solid'
+                                },
+                                itemStyle: {
+                                    color: color
+                                },
+                                label: {
+                                    show: true,
+                                    position: 'top',
+                                    formatter: function(params) {
+                                        return formatNumber(params.value);
+                                    },
+                                    distance: 10,
+                                    fontSize: 10,
+                                    color: '#333',
+                                    avoidLabelOverlap: false
+                                },
+                                emphasis: {
+                                    focus: 'series',
+                                    lineStyle: {
+                                        opacity: 0.5
+                                    },
+                                    itemStyle: {
+                                        shadowBlur: 10,
+                                        shadowColor: 'rgba(0, 0, 0, 0.5)',
+                                        borderColor: '#fff',
+                                        borderWidth: 2
+                                    },
+                                    symbolSize: 10,
+                                    label: {
+                                        show: true,
+                                        fontSize: 12,
+                                        fontWeight: 'bold'
+                                    }
+                                }
+                            },
+                            {
+                                name: '预测',
+                                type: 'line',
+                                data: forecastData,
+                                smooth: true,
+                                symbol: 'circle',
+                                symbolSize: 6,
+                                lineStyle: {
+                                    width: 2,
+                                    type: 'dashed'
+                                },
+                                itemStyle: {
+                                    color: color
+                                },
+                                label: {
+                                    show: true,
+                                    position: 'bottom',
+                                    formatter: function(params) {
+                                        return formatNumber(params.value);
+                                    },
+                                    distance: 10,
+                                    fontSize: 10,
+                                    color: '#333',
+                                    avoidLabelOverlap: false
+                                },
+                                emphasis: {
+                                    focus: 'series',
+                                    lineStyle: {
+                                        opacity: 0.5
+                                    },
+                                    itemStyle: {
+                                        shadowBlur: 10,
+                                        shadowColor: 'rgba(0, 0, 0, 0.5)',
+                                        borderColor: '#fff',
+                                        borderWidth: 2
+                                    },
+                                    symbolSize: 10,
+                                    label: {
+                                        show: true,
+                                        fontSize: 12,
+                                        fontWeight: 'bold'
+                                    }
+                                }
+                            },
+                            {
+                                name: '预算',
+                                type: 'line',
+                                data: budgetData,
+                                smooth: true,
+                                symbol: 'circle',
+                                symbolSize: 6,
+                                itemStyle: {
+                                    color: '#666'
+                                },
+                                lineStyle: {
+                                    type: 'solid',
+                                    width: 2
+                                },
+                                label: {
+                                    show: true,
+                                    position: 'right',
+                                    formatter: function(params) {
+                                        return formatNumber(params.value);
+                                    },
+                                    distance: 10,
+                                    fontSize: 10,
+                                    color: '#666',
+                                    avoidLabelOverlap: false
+                                },
+                                emphasis: {
+                                    focus: 'series',
+                                    lineStyle: {
+                                        opacity: 0.5
+                                    },
+                                    itemStyle: {
+                                        shadowBlur: 10,
+                                        shadowColor: 'rgba(0, 0, 0, 0.5)',
+                                        borderColor: '#fff',
+                                        borderWidth: 2
+                                    },
+                                    symbolSize: 10,
+                                    label: {
+                                        show: true,
+                                        fontSize: 12,
+                                        fontWeight: 'bold'
+                                    }
+                                }
+                            }
+                        ]
+                    };
+                },
+
+                generateChartsData(actualMonth, dataType) {
+                    const chartsData = [];
+
+                    const unitsToProcess = this.getUnitsForSelectedLevels();
+
+                    unitsToProcess.forEach(unitInfo => {
+                        const salesData = [];
+                        const budgetData = [];
+
+                        for (let month = 1; month <= 12; month++) {
+                            let value = 0;
+                            if (month <= actualMonth) {
+                                const dataKey = dataType === 'sales' ? 'salesActual' : 'productionActual';
+                                value = this.aggregateDataForLevel(unitInfo.name, unitInfo.type, month, this.selectedAccount, dataKey);
+                            } else {
+                                const dataKey = dataType === 'sales' ? 'salesForecast' : 'productionForecast';
+                                value = this.aggregateDataForLevel(unitInfo.name, unitInfo.type, month, this.selectedAccount, dataKey);
+                            }
+                            salesData.push(value);
+
+                            const budgetKey = dataType === 'sales' ? 'salesBudget' : 'productionBudget';
+                            const budgetValue = this.aggregateBudgetForLevel(unitInfo.name, unitInfo.type, month, this.selectedAccount, budgetKey);
+                            budgetData.push(budgetValue);
+                        }
+
+                        chartsData.push({
+                            name: unitInfo.path || unitInfo.name,
+                            type: unitInfo.type,
+                            salesData: salesData,
+                            budgetData: budgetData
+                        });
+                    });
+
+                    return chartsData;
+                },
+
+                getUnitsForSelectedLevels() {
+                    const units = [];
+
+                    const coo = this.selectedLevels.coo;
+                    const bg = this.selectedLevels.bg;
+                    const bu = this.selectedLevels.bu;
+                    const sbu = this.selectedLevels.sbu;
+
+                    if (!coo) {
+                        return units;
+                    }
+
+                    // 场景1: 只选择了COO，显示COO本身 + 该COO下的所有BG
+                    if (coo && !bg) {
+                        const cooPath = coo + '-' + this.selectedAccount;
+                        units.push({ name: coo, type: 'COO', path: cooPath, coo: coo });
+                        
+                        const bgList = this.getBgListForCoo(coo);
+                        bgList.forEach(bgItem => {
+                            const path = coo + '-' + bgItem + '-' + this.selectedAccount;
+                            units.push({ name: bgItem, type: 'BG', path: path, coo: coo, bg: bgItem });
+                        });
+                    }
+                    // 场景2: 选择了COO和BG，显示BG本身 + 该BG下的所有BU（不显示COO）
+                    else if (coo && bg && !bu) {
+                        const bgPath = coo + '-' + bg + '-' + this.selectedAccount;
+                        units.push({ name: bg, type: 'BG', path: bgPath, coo: coo, bg: bg });
+                        
+                        const buList = this.getBuListForBg(bg);
+                        buList.forEach(buItem => {
+                            const path = coo + '-' + bg + '-' + buItem + '-' + this.selectedAccount;
+                            units.push({ name: buItem, type: 'BU', path: path, coo: coo, bg: bg, bu: buItem });
+                        });
+                    }
+                    // 场景3: 选择了COO、BG和BU，显示BU本身 + 该BU下的所有SBU（不显示COO和BG）
+                    else if (coo && bg && bu && !sbu) {
+                        const buPath = coo + '-' + bg + '-' + bu + '-' + this.selectedAccount;
+                        units.push({ name: bu, type: 'BU', path: buPath, coo: coo, bg: bg, bu: bu });
+                        
+                        const sbuList = this.getSbuListForBu(bu);
+                        sbuList.forEach(sbuItem => {
+                            const path = coo + '-' + bg + '-' + bu + '-' + sbuItem + '-' + this.selectedAccount;
+                            units.push({ name: sbuItem, type: 'SBU', path: path, coo: coo, bg: bg, bu: bu, sbu: sbuItem });
+                        });
+                    }
+                    // 场景4: 选择了所有层级，只显示该SBU
+                    else if (coo && bg && bu && sbu) {
+                        const path = coo + '-' + bg + '-' + bu + '-' + sbu + '-' + this.selectedAccount;
+                        units.push({ name: sbu, type: 'SBU', path: path, coo: coo, bg: bg, bu: bu, sbu: sbu });
+                    }
+
+                    return units;
+                },
+
+                getCooList() {
+                    return [...new Set(this.buMapping.map(item => item.cooName).filter(Boolean))];
+                },
+
+                getBgListForCoo(cooName) {
+                    const filtered = this.buMapping.filter(item => item.cooName === cooName);
+                    return [...new Set(filtered.map(item => item.bgName).filter(Boolean))];
+                },
+
+                getBuListForBg(bgName) {
+                    const filtered = this.buMapping.filter(item => item.bgName === bgName);
+                    return [...new Set(filtered.map(item => item.buName).filter(Boolean))];
+                },
+
+                getCompleteUnitList() {
+                    const units = [];
+                    const cooName = 'COO4';
+                    const innovationName = '华东应用创新技术中心';
+
+                    units.push({ type: 'COO', name: cooName, path: cooName, parentPath: null });
+
+                    const modBgName = '华东模组BG';
+                    const modBgPath = cooName + ' / ' + modBgName;
+                    units.push({ type: 'BG', name: modBgName, path: modBgPath, parentPath: cooName });
+
+                    const modBu1 = '东台模组';
+                    const modBu1Path = modBgPath + ' / ' + modBu1;
+                    units.push({ type: 'BU', name: modBu1, path: modBu1Path, parentPath: modBgPath, parentBg: modBgName });
+                    const modBu1Sbus = this.getSbuListForBu(modBu1);
+                    for (let j = 0; j < modBu1Sbus.length; j++) {
+                        const sbu = modBu1Sbus[j];
+                        units.push({ type: 'SBU', name: sbu, path: modBu1Path + ' / ' + sbu, parentPath: modBu1Path, parentBg: modBgName, parentBu: modBu1 });
+                    }
+
+                    const modBu2 = '智能穿戴BU';
+                    const modBu2Path = modBgPath + ' / ' + modBu2;
+                    units.push({ type: 'BU', name: modBu2, path: modBu2Path, parentPath: modBgPath, parentBg: modBgName });
+                    const modBu2Sbus = this.getSbuListForBu(modBu2);
+                    for (let j = 0; j < modBu2Sbus.length; j++) {
+                        const sbu = modBu2Sbus[j];
+                        units.push({ type: 'SBU', name: sbu, path: modBu2Path + ' / ' + sbu, parentPath: modBu2Path, parentBg: modBgName, parentBu: modBu2 });
+                    }
+
+                    const modBu3 = 'Frame BU';
+                    const modBu3Path = modBgPath + ' / ' + modBu3;
+                    units.push({ type: 'BU', name: modBu3, path: modBu3Path, parentPath: modBgPath, parentBg: modBgName });
+                    const modBu3Sbus = this.getSbuListForBu(modBu3);
+                    for (let j = 0; j < modBu3Sbus.length; j++) {
+                        const sbu = modBu3Sbus[j];
+                        units.push({ type: 'SBU', name: sbu, path: modBu3Path + ' / ' + sbu, parentPath: modBu3Path, parentBg: modBgName, parentBu: modBu3 });
+                    }
+
+                    const modBu4 = 'MIM';
+                    const modBu4Path = modBgPath + ' / ' + modBu4;
+                    units.push({ type: 'BU', name: modBu4, path: modBu4Path, parentPath: modBgPath, parentBg: modBgName });
+
+                    const modBu5 = 'TVC';
+                    const modBu5Path = modBgPath + ' / ' + modBu5;
+                    units.push({ type: 'BU', name: modBu5, path: modBu5Path, parentPath: modBgPath, parentBg: modBgName });
+
+                    const cncBgName = '华东CNC';
+                    const cncBgPath = cooName + ' / ' + cncBgName;
+                    units.push({ type: 'BG', name: cncBgName, path: cncBgPath, parentPath: cooName });
+
+                    const cncBu1 = '苏州CNC';
+                    const cncBu1Path = cncBgPath + ' / ' + cncBu1;
+                    units.push({ type: 'BU', name: cncBu1, path: cncBu1Path, parentPath: cncBgPath, parentBg: cncBgName });
+
+                    const cncBu2 = '扬州CNC';
+                    const cncBu2Path = cncBgPath + ' / ' + cncBu2;
+                    units.push({ type: 'BU', name: cncBu2, path: cncBu2Path, parentPath: cncBgPath, parentBg: cncBgName });
+                    const cncBu2Sbus = this.getSbuListForBu(cncBu2);
+                    for (let j = 0; j < cncBu2Sbus.length; j++) {
+                        const sbu = cncBu2Sbus[j];
+                        units.push({ type: 'SBU', name: sbu, path: cncBu2Path + ' / ' + sbu, parentPath: cncBu2Path, parentBg: cncBgName, parentBu: cncBu2 });
+                    }
+
+                    const cncBu3 = '越南CNC';
+                    const cncBu3Path = cncBgPath + ' / ' + cncBu3;
+                    units.push({ type: 'BU', name: cncBu3, path: cncBu3Path, parentPath: cncBgPath, parentBg: cncBgName });
+
+                    const heatBgName = '散热BU';
+                    const heatBgPath = cooName + ' / ' + heatBgName;
+                    units.push({ type: 'BG', name: heatBgName, path: heatBgPath, parentPath: cooName });
+                    const heatSbus = this.getSbuListForBu(heatBgName);
+                    for (let j = 0; j < heatSbus.length; j++) {
+                        const sbu = heatSbus[j];
+                        units.push({ type: 'SBU', name: sbu, path: heatBgPath + ' / ' + sbu, parentPath: heatBgPath, parentBg: heatBgName, parentBu: heatBgName });
+                    }
+
+                    units.push({ type: 'COO', name: innovationName, path: innovationName, parentPath: null });
+                    const innovationSbus = this.getSbuListForBu(innovationName);
+                    for (let j = 0; j < innovationSbus.length; j++) {
+                        const sbu = innovationSbus[j];
+                        units.push({ type: 'SBU', name: sbu, path: innovationName + ' / ' + sbu, parentPath: innovationName, parentBg: innovationName, parentBu: innovationName });
+                    }
+
+                    return units;
+                },
+
+                normalizeName(name) {
+                    return name ? name.trim() : '';
+                },
+
+                getUnitsForLevel(levelType, levelValue, cooName = null) {
+                    let filteredMapping = this.buMapping;
+
+                    const cooToUse = cooName || 'COO4';
+                    if (cooToUse && cooToUse !== '华东应用创新技术中心') {
+                        filteredMapping = filteredMapping.filter(item => item.cooName === cooToUse);
+                    }
+
+                    if (levelType === 'bg') {
+                        filteredMapping = filteredMapping.filter(item => item.bgName === levelValue);
+                    } else if (levelType === 'bu') {
+                        filteredMapping = filteredMapping.filter(item => item.buName === levelValue);
+                    } else if (levelType === 'sbu') {
+                        filteredMapping = filteredMapping.filter(item => item.sbuName === levelValue);
+                    } else if (levelType === 'coo') {
+                        if (levelValue === '华东应用创新技术中心') {
+                            filteredMapping = filteredMapping.filter(item =>
+                                (item.sbuName === '消费电源SBU' || item.sbuName === '数据中心电源SBU')
+                            );
+                        }
+                    }
+
+                    filteredMapping = filteredMapping.filter(item => item.level === 'SBU');
+
+                    const units = [...new Set(filteredMapping.map(item => item.unitName).filter(Boolean))];
+
+                    if (units.length === 0) {
+                        if (levelType === 'COO' || levelType === 'coo') {
+                            if (levelValue === 'COO4') {
+                                return ['键盘A', '触控', '智能穿戴SBU', 'HINGE-模组', '华东Frame BU', '华东Assembly BU', '苏州CNC', '扬州CNC-A', '扬州CNC-NA', '散热压铸', '越南CNC', '散热车载SBU', '散热车载-钎焊', '消费电源SBU', '数据中心电源SBU'];
+                            } else if (levelValue === '华东应用创新技术中心') {
+                                return ['消费电源SBU', '数据中心电源SBU'];
+                            }
+                        }
+                    }
+
+                    return units;
+                },
+
+                getCachedData(unitName, month, accountName, dataKey) {
+                    const cacheKey = `${dataKey}_${unitName}_${accountName}_${month}`;
+                    if (this.dataCache[cacheKey] !== undefined) {
+                        return this.dataCache[cacheKey];
+                    }
+
+                    let cleanedAccountName = accountName;
+                    if (cleanedAccountName.includes(' - ')) {
+                        cleanedAccountName = cleanedAccountName.split(' - ').pop();
+                    }
+
+                    let value = 0;
+                    const normalizedUnitName = this.normalizeName(unitName);
+                    
+                    if (this.dataIndex[dataKey]) {
+                        if (this.dataIndex[dataKey][normalizedUnitName]) {
+                            const months = this.dataIndex[dataKey][normalizedUnitName][cleanedAccountName];
+                            if (months) {
+                                value = months[month - 1] || 0;
+                            }
+                        }
+                        
+                        if (value === 0) {
+                            for (const idxUnitName in this.dataIndex[dataKey]) {
+                                if (idxUnitName.includes(normalizedUnitName) || normalizedUnitName.includes(idxUnitName)) {
+                                    const months = this.dataIndex[dataKey][idxUnitName][cleanedAccountName];
+                                    if (months) {
+                                        value = months[month - 1] || 0;
+                                        if (value !== 0) break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    this.dataCache[cacheKey] = value;
+                    return value;
+                },
+
+                aggregateGeneric(unitName, levelType, month, accountName, dataKey, isBudget) {
+                    const cacheType = isBudget ? 'budget' : 'data';
+                    const cacheKey = `${cacheType}_${unitName}_${levelType}_${month}_${accountName}_${dataKey}`;
+                    if (this.aggregateCache[cacheKey] !== undefined) {
+                        return this.aggregateCache[cacheKey];
+                    }
+
+                    let result = 0;
+                    let unitsToSum = [];
+                    let cooName = 'COO4';
+                    if (unitName === '华东应用创新技术中心') {
+                        cooName = unitName;
+                    }
+
+                    if (levelType === 'COO') {
+                        unitsToSum = this.getUnitsForLevel('coo', unitName, unitName);
+                    } else if (levelType === 'BG') {
+                        unitsToSum = this.getUnitsForLevel('bg', unitName, cooName);
+                    } else if (levelType === 'BU') {
+                        unitsToSum = this.getUnitsForLevel('bu', unitName, cooName);
+                    } else if (levelType === 'SBU') {
+                        unitsToSum = [unitName];
+                    }
+
+                    if (accountName === '变动制费') {
+                        const variableAccounts = this.getVariableCostAccounts();
+                        for (const acc of variableAccounts) {
+                            result += this.aggregateGeneric(unitName, levelType, month, acc, dataKey, isBudget);
+                        }
+                        this.aggregateCache[cacheKey] = result;
+                        return result;
+                    } else if (accountName === '固定制费') {
+                        const fixedAccounts = this.getFixedCostAccounts();
+                        for (const acc of fixedAccounts) {
+                            result += this.aggregateGeneric(unitName, levelType, month, acc, dataKey, isBudget);
+                        }
+                        this.aggregateCache[cacheKey] = result;
+                        return result;
+                    }
+
+                    const processedUnits = new Set();
+                    
+                    if (unitsToSum.length > 0) {
+                        for (const unit of unitsToSum) {
+                            const normalizedUnit = this.normalizeName(unit);
+                            if (!processedUnits.has(normalizedUnit)) {
+                                let val = isBudget ? 
+                                    this.getCachedBudget(unit, month, accountName, dataKey) :
+                                    this.getCachedData(unit, month, accountName, dataKey);
+                                if (val === 0) {
+                                    val = isBudget ?
+                                        this.aggregateBudgetForUnit(unit, month, accountName, dataKey) :
+                                        this.aggregateDataForUnit(unit, month, accountName, dataKey);
+                                }
+                                result += val;
+                                processedUnits.add(normalizedUnit);
+                            }
+                        }
+                    } else {
+                        result = isBudget ?
+                            this.getCachedBudget(unitName, month, accountName, dataKey) :
+                            this.getCachedData(unitName, month, accountName, dataKey);
+                        if (result === 0) {
+                            result = isBudget ?
+                                this.aggregateBudgetForUnit(unitName, month, accountName, dataKey) :
+                                this.aggregateDataForUnit(unitName, month, accountName, dataKey);
+                        }
+                    }
+
+                    if (result === 0 && levelType === 'SBU' && unitsToSum.length > 0) {
+                        result = isBudget ?
+                            this.aggregateBudgetForUnit(unitName, month, accountName, dataKey) :
+                            this.aggregateDataForUnit(unitName, month, accountName, dataKey);
+                    }
+
+                    this.aggregateCache[cacheKey] = result;
+                    return result;
+                },
+
+                aggregateDataForLevel(unitName, levelType, month, accountName, dataKey) {
+                    return this.aggregateGeneric(unitName, levelType, month, accountName, dataKey, false);
+                },
+
+                aggregateBudgetForLevel(unitName, levelType, month, accountName, budgetDataKey) {
+                    return this.aggregateGeneric(unitName, levelType, month, accountName, budgetDataKey, true);
+                },
+
+                aggregateDataForUnit(unitName, month, accountName, dataKey) {
+                    // 处理汇总科目：变动制费和固定制费
+                    if (accountName === '变动制费') {
+                        const variableAccounts = this.getVariableCostAccounts();
+                        let sum = 0;
+                        for (const acc of variableAccounts) {
+                            sum += this.aggregateDataForUnit(unitName, month, acc, dataKey);
+                        }
+                        return sum;
+                    } else if (accountName === '固定制费') {
+                        const fixedAccounts = this.getFixedCostAccounts();
+                        let sum = 0;
+                        for (const acc of fixedAccounts) {
+                            sum += this.aggregateDataForUnit(unitName, month, acc, dataKey);
+                        }
+                        return sum;
+                    }
+
+                    let cleanedAccountName = accountName;
+                    if (cleanedAccountName.includes(' - ')) {
+                        cleanedAccountName = cleanedAccountName.split(' - ').pop();
+                    }
+
+                    const normalizedUnitName = this.normalizeName(unitName);
+                    let value = this.dataIndex[dataKey]?.[normalizedUnitName]?.[cleanedAccountName]?.[month - 1] || 0;
+
+                    return value;
+                },
+
+                getCachedBudget(unitName, month, accountName, budgetDataKey) {
+                    const cacheKey = `${budgetDataKey}_${unitName}_${accountName}_${month}`;
+                    if (this.budgetCache[cacheKey] !== undefined) {
+                        return this.budgetCache[cacheKey];
+                    }
+
+                    let cleanedAccountName = accountName;
+                    if (cleanedAccountName.includes(' - ')) {
+                        cleanedAccountName = cleanedAccountName.split(' - ').pop();
+                    }
+
+                    let value = 0;
+                    const normalizedUnitName = this.normalizeName(unitName);
+                    
+                    if (this.dataIndex[budgetDataKey]) {
+                        if (this.dataIndex[budgetDataKey][normalizedUnitName]) {
+                            const months = this.dataIndex[budgetDataKey][normalizedUnitName][cleanedAccountName];
+                            if (months) {
+                                value = months[month - 1] || 0;
+                            }
+                        }
+                        
+                        if (value === 0) {
+                            for (const idxUnitName in this.dataIndex[budgetDataKey]) {
+                                if (idxUnitName.includes(normalizedUnitName) || normalizedUnitName.includes(idxUnitName)) {
+                                    const months = this.dataIndex[budgetDataKey][idxUnitName][cleanedAccountName];
+                                    if (months) {
+                                        value = months[month - 1] || 0;
+                                        if (value !== 0) break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    
+                    this.budgetCache[cacheKey] = value;
+                    return value;
+                },
+
+                aggregateBudgetForUnit(unitName, month, accountName, budgetDataKey) {
+                    // 处理汇总科目：变动制费和固定制费
+                    if (accountName === '变动制费') {
+                        const variableAccounts = this.getVariableCostAccounts();
+                        let sum = 0;
+                        for (const acc of variableAccounts) {
+                            sum += this.aggregateBudgetForUnit(unitName, month, acc, budgetDataKey);
+                        }
+                        return sum;
+                    } else if (accountName === '固定制费') {
+                        const fixedAccounts = this.getFixedCostAccounts();
+                        let sum = 0;
+                        for (const acc of fixedAccounts) {
+                            sum += this.aggregateBudgetForUnit(unitName, month, acc, budgetDataKey);
+                        }
+                        return sum;
+                    }
+
+                    let cleanedAccountName = accountName;
+                    if (cleanedAccountName.includes(' - ')) {
+                        cleanedAccountName = cleanedAccountName.split(' - ').pop();
+                    }
+
+                    const normalizedUnitName = this.normalizeName(unitName);
+                    let value = this.dataIndex[budgetDataKey]?.[normalizedUnitName]?.[cleanedAccountName]?.[month - 1] || 0;
+
+                    return value;
+                },
+
+                getMonthlyActualOrForecast(unitName, levelType, month, accountName) {
+                    const dataType = 'sales';
+                    const actualMonth = parseInt(this.actualMonth);
+
+                    let dataKey;
+                    if (month <= actualMonth) {
+                        dataKey = dataType === 'sales' ? 'salesActual' : 'productionActual';
+                    } else {
+                        dataKey = dataType === 'sales' ? 'salesForecast' : 'productionForecast';
+                    }
+
+                    return this.aggregateDataForLevel(unitName, levelType, month, accountName, dataKey);
+                },
+
+                getMonthlyBudget(unitName, levelType, month, accountName) {
+                    const dataType = 'sales';
+                    const budgetDataKey = dataType === 'sales' ? 'salesBudget' : 'productionBudget';
+                    return this.aggregateBudgetForLevel(unitName, levelType, month, accountName, budgetDataKey);
+                },
+
+                getMonthlyVariance(unitName, levelType, month, accountName) {
+                    const actualOrForecast = this.getMonthlyActualOrForecast(unitName, levelType, month, accountName);
+                    const budget = this.getMonthlyBudget(unitName, levelType, month, accountName);
+                    return actualOrForecast - budget;
+                },
+
+                getGenericPeriodicData(unitName, levelType, period, accountName, dataType, periodType, isBudget) {
+                    if (!dataType) {
+                        const checkedRadio = document.querySelector('input[name="dataType"]:checked');
+                        dataType = checkedRadio ? checkedRadio.value : 'sales';
+                    }
+                    
+                    const cacheKey = `${periodType}_${isBudget ? 'budget' : 'data'}_${unitName}_${levelType}_${period}_${accountName}_${dataType}`;
+                    if (this.aggregateCache[cacheKey] !== undefined) {
+                        return this.aggregateCache[cacheKey];
+                    }
+
+                    let sum = 0;
+                    let startMonth, endMonth;
+
+                    if (periodType === 'quarterly') {
+                        startMonth = (period - 1) * 3 + 1;
+                        endMonth = startMonth + 2;
+                    } else if (periodType === 'yearly') {
+                        startMonth = 1;
+                        endMonth = 12;
+                    }
+
+                    for (let month = startMonth; month <= endMonth; month++) {
+                        let dataKey;
+                        if (isBudget) {
+                            dataKey = dataType === 'sales' ? 'salesBudget' : 'productionBudget';
+                        } else {
+                            dataKey = month <= this.actualMonth ?
+                                (dataType === 'sales' ? 'salesActual' : 'productionActual') :
+                                (dataType === 'sales' ? 'salesForecast' : 'productionForecast');
+                        }
+                        sum += this.aggregateGeneric(unitName, levelType, month, accountName, dataKey, isBudget);
+                    }
+
+                    this.aggregateCache[cacheKey] = sum;
+                    return sum;
+                },
+
+                getQuarterlyActualOrForecast(unitName, levelType, quarter, accountName, dataType = null) {
+                    return this.getGenericPeriodicData(unitName, levelType, quarter, accountName, dataType, 'quarterly', false);
+                },
+
+                getQuarterlyBudget(unitName, levelType, quarter, accountName, dataType = null) {
+                    return this.getGenericPeriodicData(unitName, levelType, quarter, accountName, dataType, 'quarterly', true);
+                },
+
+                getYearlyActualOrForecast(unitName, levelType, accountName, dataType = null) {
+                    return this.getGenericPeriodicData(unitName, levelType, null, accountName, dataType, 'yearly', false);
+                },
+
+                getYearlyBudget(unitName, levelType, accountName, dataType = null) {
+                    return this.getGenericPeriodicData(unitName, levelType, null, accountName, dataType, 'yearly', true);
+                },
+
+                getQuarterlyVariance(unitName, levelType, quarter, accountName) {
+                    const actualOrForecast = this.getQuarterlyActualOrForecast(unitName, levelType, quarter, accountName);
+                    const budget = this.getQuarterlyBudget(unitName, levelType, quarter, accountName);
+                    return actualOrForecast - budget;
+                },
+
+                getYearlyVariance(unitName, levelType, accountName) {
+                    const actualOrForecast = this.getYearlyActualOrForecast(unitName, levelType, accountName);
+                    const budget = this.getYearlyBudget(unitName, levelType, accountName);
+                    return actualOrForecast - budget;
+                },
+
+                formatNumber(num) {
+                    if (num == null || isNaN(num)) return '-';
+                    if (num === 0) return '-';
+
+                    if (Math.abs(num) < 10 && Math.abs(num) !== Math.floor(Math.abs(num))) {
+                        return num.toFixed(2);
+                    }
+
+                    return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                },
+
+                formatRate(num) {
+                    if (num == null || isNaN(num)) return '-';
+                    if (num === 0) return '-';
+
+                    if (Math.abs(num) > 1) {
+                        return num.toFixed(2) + '%';
+                    } else {
+                        return (num * 100).toFixed(2) + '%';
+                    }
+                },
+
+                formatRateVariance(variance) {
+                    if (variance == null || isNaN(variance)) return '-';
+                    if (variance === 0) return '-';
+
+                    let formatted;
+                    if (Math.abs(variance) > 1) {
+                        formatted = Math.abs(variance).toFixed(2) + '%';
+                    } else {
+                        formatted = (Math.abs(variance) * 100).toFixed(2) + '%';
+                    }
+
+                    return variance > 0 ? '↑' + formatted : '↓' + formatted;
+                },
+
+                formatVariance(variance) {
+                    if (variance == null || isNaN(variance)) return '-';
+                    if (variance === 0) return '-';
+                    const absValue = Math.abs(variance);
+                    const formatted = Math.round(absValue).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                    return variance > 0 ? '↑' + formatted : '↓' + formatted;
+                },
+
+                getVarianceClass(variance) {
+                    if (variance == null || isNaN(variance) || variance === 0) return 'text-gray-400';
+                    return variance > 0 ? 'text-green-600' : 'text-red-600';
+                },
+
+                // GY Report 特有函数
+                getBgList() {
+                    return ['华东模组BG', '华东CNC', '散热BU', '华东应用创新技术中心'];
+                },
+
+                getSbuListForBg(bgName) {
+                    // 特殊处理：华东应用创新技术中心作为COO级别，有固定的SBU列表
+                    if (bgName === '华东应用创新技术中心') {
+                        return ['消费电源SBU', '数据中心电源SBU'];
+                    }
+                    
+                    const filtered = this.buMapping.filter(item => item.bgName === bgName);
+                    return [...new Set(filtered.map(item => item.sbuName).filter(Boolean))];
+                },
+
+                getRequiredAccounts() {
+                    return [
+                        '产值',
+                        '直接材料',
+                        '直接人工',
+                        '变动制费',
+                        '委外加工费',
+                        '模具费',
+                        '刀具',
+                        '机物料',
+                        '水电动力费',
+                        '库存材料报废',
+                        '其他变动制费',
+                        '固定制费',
+                        '间接人工',
+                        '固资折旧&摊销',
+                        '其他固定制費',
+                        '不予抵扣税额'
+                    ];
+                },
+
+                getVariableCostAccounts() {
+                    return [
+                        '委外加工费',
+                        '模具费',
+                        '刀具',
+                        '机物料',
+                        '水电动力费',
+                        '库存材料报废',
+                        '其他变动制费'
+                    ];
+                },
+
+                getFixedCostAccounts() {
+                    return [
+                        '间接人工',
+                        '固资折旧&摊销',
+                        '其他固定制費',
+                        '不予抵扣税额'
+                    ];
+                },
+
+                toggleTable2Variable(bg) {
+                    if (!this.table2VariableExpanded) {
+                        this.table2VariableExpanded = {};
+                    }
+                    this.table2VariableExpanded[bg] = !this.table2VariableExpanded[bg];
+                },
+
+                toggleTable2Fixed(bg) {
+                    if (!this.table2FixedExpanded) {
+                        this.table2FixedExpanded = {};
+                    }
+                    this.table2FixedExpanded[bg] = !this.table2FixedExpanded[bg];
+                },
+
+                toggleTable3Variable(bg) {
+                    if (!this.table3VariableExpanded) {
+                        this.table3VariableExpanded = {};
+                    }
+                    this.table3VariableExpanded[bg] = !this.table3VariableExpanded[bg];
+                },
+
+                toggleTable3Fixed(bg) {
+                    if (!this.table3FixedExpanded) {
+                        this.table3FixedExpanded = {};
+                    }
+                    this.table3FixedExpanded[bg] = !this.table3FixedExpanded[bg];
+                },
+
+                shouldShowAccount(account, tableName, bg) {
+                    const variableCostAccounts = this.getVariableCostAccounts();
+                    const fixedCostAccounts = this.getFixedCostAccounts();
+                    
+                    if (variableCostAccounts.includes(account)) {
+                        if (tableName === 'table2') return this.table2VariableExpanded && this.table2VariableExpanded[bg];
+                        if (tableName === 'table3') return this.table3VariableExpanded && this.table3VariableExpanded[bg];
+                        return false;
+                    }
+                    
+                    if (fixedCostAccounts.includes(account)) {
+                        if (tableName === 'table2') return this.table2FixedExpanded && this.table2FixedExpanded[bg];
+                        if (tableName === 'table3') return this.table3FixedExpanded && this.table3FixedExpanded[bg];
+                        return false;
+                    }
+                    
+                    return true;
+                },
+
+                getQuarterlyPercentOfOutput(unitName, levelType, quarter, accountName, dataType) {
+                    const outputValue = this.getQuarterlyActualOrForecast(unitName, levelType, quarter, '产值', dataType);
+                    if (!outputValue || outputValue === 0) return 0;
+                    const accountValue = this.getQuarterlyActualOrForecast(unitName, levelType, quarter, accountName, dataType);
+                    return accountValue / outputValue;
+                },
+
+                getYearlyPercentOfOutput(unitName, levelType, accountName, dataType) {
+                    const outputValue = this.getYearlyActualOrForecast(unitName, levelType, '产值', dataType);
+                    if (!outputValue || outputValue === 0) return 0;
+                    const accountValue = this.getYearlyActualOrForecast(unitName, levelType, accountName, dataType);
+                    return accountValue / outputValue;
+                },
+
+                formatPercent(num) {
+                    if (num == null || isNaN(num)) return '-';
+                    if (num === 0) return '-';
+                    return (num * 100).toFixed(2) + '%';
+                }
+            };
+        }
+    </script>
+</body>
+</html>
